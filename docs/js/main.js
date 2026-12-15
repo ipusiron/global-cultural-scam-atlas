@@ -231,11 +231,16 @@ function bindEvents(){
       render(); pushHash();
     });
   }
-  els.q.addEventListener('input', debounce(() => {
-    state.q = els.q.value.trim();
+  // Keep export and sharing in sync with the field even during the render delay.
+  const updateSearch = debounce(() => {
     render();
     pushHash();
-  }, 150));
+  }, 150);
+  els.q.addEventListener('input', () => {
+    dismissShare();
+    state.q = els.q.value.trim();
+    updateSearch();
+  });
 
   els.searchClear.addEventListener('click', () => {
     els.q.value = '';
@@ -325,15 +330,34 @@ function shareUrl(){
   return window.location.origin + window.location.pathname + window.location.search + (h || '');
 }
 
+let shareRevision = 0;
+let sharedUrl = null;
+function dismissShare(){
+  shareRevision++;
+  sharedUrl = null;
+  if(!els.toast) return;
+  clearTimeout(showToast._t);
+  els.toast.hidden = true;
+  els.toast.classList.remove('visible');
+}
+
 async function copyShareLink(){
+  dismissShare();
+  const revision = shareRevision;
   const url = shareUrl();
+  sharedUrl = url;
   const copied = t(state.locale, 'share.copied');
   const failed = t(state.locale, 'share.copyFail');
   if(navigator.clipboard && navigator.clipboard.writeText){
-    try { await navigator.clipboard.writeText(url); showToast(copied); return; }
+    try {
+      await navigator.clipboard.writeText(url);
+      if(revision === shareRevision) showToast(copied);
+      return;
+    }
     catch(_) { /* fall through */ }
   }
   // Fallback: show the URL in a selectable input the user can Ctrl+C.
+  if(revision !== shareRevision) return;
   showToast(failed);
   prompt(failed, url);
 }
@@ -414,6 +438,7 @@ function currentEntries(){
 }
 
 function render(){
+  if(sharedUrl && sharedUrl !== shareUrl()) dismissShare();
   const entries = currentEntries();
   els.resultCount.textContent = String(entries.length);
   if(state.view === 'stats'){
