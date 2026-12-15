@@ -5,6 +5,14 @@ import { promises as fs } from 'node:fs';
 
 const HTML_PATH = 'docs/index.html';
 
+test('search state changes before the deferred render and obsolete copies stay silent', async () => {
+  const js = await fs.readFile('docs/js/main.js', 'utf8');
+  const input = js.slice(js.indexOf("els.q.addEventListener('input'"), js.indexOf('els.searchClear.addEventListener'));
+  assert.match(input, /dismissShare\(\);[\s\S]*state\.q = els\.q\.value\.trim\(\);\s*updateSearch\(\)/);
+  assert.match(js, /if\(revision === shareRevision\) showToast\(copied\)/);
+  assert.match(js, /if\(revision !== shareRevision\) return;\s*showToast\(failed\)/);
+});
+
 async function readHtml(){ return fs.readFile(HTML_PATH, 'utf-8'); }
 
 test('CSP meta exists and omits frame-ancestors and unsafe-inline', async () => {
